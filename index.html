@@ -136,6 +136,8 @@
     .posted-label { color: #9aa19b; font-size: 10px; white-space: nowrap; }
     .apply-button { padding: 6px 11px; border: 1px solid #d5e3d8; border-radius: 6px; background: var(--green-soft); color: var(--green); font-size: 11px; font-weight: 700; }
     .apply-button:hover { background: #dcece0; }
+    .delete-button { padding: 6px 10px; border: 1px solid #efd6d0; border-radius: 6px; background: #fff8f6; color: #a64e3c; font-size: 11px; font-weight: 700; }
+    .delete-button:hover { background: #fbe9e4; }
     .empty-state { padding: 44px 20px; border: 1px dashed #cbd5cc; border-radius: 10px; color: var(--muted); text-align: center; }
     .empty-state strong { display: block; margin-bottom: 5px; color: var(--ink); }
     .job-count { color: #89928b; font-size: 12px; }
@@ -428,6 +430,7 @@
             <div class="job-salary">${job.salary ? `$${Number(job.salary).toLocaleString()} <span>/ year</span>` : "Salary not listed"}</div>
             <span class="posted-label">${safeText(job.posted || "Just now")}</span>
             <button type="button" class="apply-button" data-detail="${safeText(job.id)}">View job</button>
+            ${job.id.startsWith("posted-") ? `<button type="button" class="delete-button" data-delete="${safeText(job.id)}" aria-label="Delete ${safeText(job.title)} at ${safeText(job.company)}">Delete</button>` : ""}
           </div>
         </article>`).join("") : `<div class="empty-state"><strong>No jobs found just yet</strong>Try adjusting your search or filters to see more opportunities.</div>`;
       document.getElementById("jobCount").textContent = `${filtered.length} ${filtered.length === 1 ? "opportunity" : "opportunities"}${onlySaved ? " saved" : " available"}`;
@@ -486,6 +489,23 @@
       document.getElementById("jobs").scrollIntoView({ behavior: "smooth" });
     });
     jobList.addEventListener("click", (event) => {
+      const deleteButton = event.target.closest("[data-delete]");
+      if (deleteButton) {
+        const id = deleteButton.dataset.delete;
+        const job = postedJobs.find((item) => item.id === id);
+        if (!job || !window.confirm(`Delete "${job.title}" at ${job.company}?`)) return;
+        const nextJobs = postedJobs.filter((item) => item.id !== id);
+        const nextSaved = savedJobs.filter((savedId) => savedId !== id);
+        if (!persist(STORAGE_JOBS, nextJobs)) return;
+        postedJobs = nextJobs;
+        if (persist(STORAGE_SAVED, nextSaved)) {
+          savedJobs = nextSaved;
+        } else {
+          window.alert("The job was deleted, but its saved-job entry could not be removed from this browser.");
+        }
+        renderJobs();
+        return;
+      }
       const saveButton = event.target.closest("[data-save]");
       if (saveButton) {
         const id = saveButton.dataset.save;
